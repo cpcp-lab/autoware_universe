@@ -63,6 +63,7 @@ public:
 
   // getter
   geometry_msgs::msg::Point getLocationOfNextWaypoint() const { return loc_next_wp_; }
+  int32_t getIndexOfNextWaypoint() const { return idx_next_wp_; }
   geometry_msgs::msg::Point getLocationOfNextTarget() const { return loc_next_tgt_; }
 
   bool isDataReady();
@@ -71,6 +72,7 @@ public:
 private:
   // variables for debug
   geometry_msgs::msg::Point loc_next_wp_;
+  int32_t idx_next_wp_;
   geometry_msgs::msg::Point loc_next_tgt_;
 
   // variables got from outside

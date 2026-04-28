@@ -71,6 +71,8 @@ std::pair<bool, double> PurePursuit::run()
     return std::make_pair(false, std::numeric_limits<double>::quiet_NaN());
   }
 
+  // ishii
+  idx_next_wp_ = next_wp_idx;
   loc_next_wp_ = curr_wps_ptr_->at(next_wp_idx).position;
 
   geometry_msgs::msg::Point next_tgt_pos;

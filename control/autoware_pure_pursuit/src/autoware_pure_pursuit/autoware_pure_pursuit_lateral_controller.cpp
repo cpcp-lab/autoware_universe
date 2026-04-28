@@ -34,6 +34,8 @@
 #include "autoware/pure_pursuit/util/planning_utils.hpp"
 #include "autoware/pure_pursuit/util/tf_utils.hpp"
 
+#include "autoware_planning_msgs/msg/trajectory_point.hpp"
+
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
@@ -41,6 +43,10 @@
 #include <memory>
 #include <utility>
 #include <vector>
+
+// ishii
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 namespace
 {
@@ -53,6 +59,19 @@ enum TYPE {
   LATERAL_ERROR = 5,
   VELOCITY = 6,
   SIZE  // this is the number of enum elements
+};
+
+// ishii
+enum TYPE_WP {
+  POSE_X = 0,
+  POSE_Y = 1,
+  POSE_YAW = 2,
+  //TGT_X = 3,
+  //TGT_Y = 4,
+  WP_X = 3,
+  WP_Y = 4,
+  WP_V = 5,
+  SIZE_WP  // this is the number of enum elements
 };
 }  // namespace
 
@@ -96,6 +115,10 @@ PurePursuitLateralController::PurePursuitLateralController(rclcpp::Node & node)
   pub_debug_values_ =
     node.create_publisher<autoware_internal_debug_msgs::msg::Float32MultiArrayStamped>(
       "~/debug/ld_outputs", rclcpp::QoS{1});
+  // ishii
+  pub_debug_wp_values_ =
+    node.create_publisher<autoware_internal_debug_msgs::msg::Float32MultiArrayStamped>(
+      "~/debug/wp_outputs", rclcpp::QoS{1});
 
   // Publish predicted trajectory
   pub_predicted_trajectory_ = node.create_publisher<autoware_planning_msgs::msg::Trajectory>(
@@ -129,6 +152,7 @@ double PurePursuitLateralController::calcLookaheadDistance(
     debug_msg.data.at(TYPE::VELOCITY) = static_cast<float>(velocity);
     debug_msg.data.at(TYPE::CURVATURE) = static_cast<float>(curvature);
     debug_msg.data.at(TYPE::LATERAL_ERROR) = static_cast<float>(lateral_error);
+
     debug_msg.stamp = clock_->now();
     pub_debug_values_->publish(debug_msg);
   };
@@ -416,6 +440,10 @@ void PurePursuitLateralController::publishDebugMarker() const
   marker_array.markers.push_back(createNextTargetMarker(debug_data_.next_target));
   marker_array.markers.push_back(
     createTrajectoryCircleMarker(debug_data_.next_target, current_odometry_.pose.pose));
+
+  //// ishii
+  //marker_array.markers[0].stamp = clock_->now();
+  //pub_debug_marker_->publish(marker_array);
 }
 
 boost::optional<PpOutput> PurePursuitLateralController::calcTargetCurvature(
@@ -471,6 +499,34 @@ boost::optional<PpOutput> PurePursuitLateralController::calcTargetCurvature(
   if (!pure_pursuit_result.first) {
     return {};
   }
+
+  // ishii
+  if (is_control_output) {
+    autoware_internal_debug_msgs::msg::Float32MultiArrayStamped debug_msg{};
+    debug_msg.data.resize(TYPE_WP::SIZE_WP);
+    debug_msg.data.at(TYPE_WP::POSE_X) = static_cast<float>(current_pose_.position.x);
+    debug_msg.data.at(TYPE_WP::POSE_Y) = static_cast<float>(current_pose_.position.y);
+    tf2::Quaternion q;
+    tf2::fromMsg(current_pose_.orientation, q);
+    debug_msg.data.at(TYPE_WP::POSE_YAW) = static_cast<float>(tf2::getYaw(q));
+
+    //debug_msg.data.at(TYPE_WP::TGT_X) = static_cast<float>(debug_data_.next_target.x);
+    //debug_msg.data.at(TYPE_WP::TGT_Y) = static_cast<float>(debug_data_.next_target.y);
+
+    geometry_msgs::msg::Point next_wp = pure_pursuit_->getLocationOfNextWaypoint();
+    debug_msg.data.at(TYPE_WP::WP_X) = static_cast<float>(next_wp.x);
+    debug_msg.data.at(TYPE_WP::WP_Y) = static_cast<float>(next_wp.y);
+    int32_t i = pure_pursuit_->getIndexOfNextWaypoint();
+    try {
+      autoware_planning_msgs::msg::TrajectoryPoint next_tp = trajectory_resampled_->points.at(i);
+      debug_msg.data.at(TYPE_WP::WP_V) = static_cast<float>(next_tp.longitudinal_velocity_mps);
+    } catch (const std::out_of_range& e) {
+      debug_msg.data.at(TYPE_WP::WP_V) = static_cast<float>(0);
+    }
+
+    debug_msg.stamp = clock_->now();
+    pub_debug_wp_values_->publish(debug_msg);
+  };
 
   const auto kappa = pure_pursuit_result.second;
 
