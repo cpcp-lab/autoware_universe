@@ -71,6 +71,7 @@ enum TYPE_WP {
   WP_X = 3,
   WP_Y = 4,
   WP_V = 5,
+  CURRENT_V = 6, // 20260619
   SIZE_WP  // this is the number of enum elements
 };
 }  // namespace
@@ -523,6 +524,10 @@ boost::optional<PpOutput> PurePursuitLateralController::calcTargetCurvature(
     } catch (const std::out_of_range& e) {
       debug_msg.data.at(TYPE_WP::WP_V) = static_cast<float>(0);
     }
+
+	// 20260619
+  	debug_msg.data.at(TYPE_WP::CURRENT_V) =
+      static_cast<float>(current_odometry_.twist.twist.linear.x); 
 
     debug_msg.stamp = clock_->now();
     pub_debug_wp_values_->publish(debug_msg);
